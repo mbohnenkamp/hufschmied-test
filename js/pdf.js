@@ -1,7 +1,7 @@
 // PDF-Erzeugung. Läuft im Browser und in den Tests; die Bibliotheken werden deshalb übergeben:
 // lib = { PDFLib, fontkit, schrift, schriftFett, icc }
-import { centZuText, datumDeutsch, rechnungsSummen, zeilenNetto, kassenMonat, ustSatzVon } from './rechnen.js';
-import { zugferdXml, zahlungsText, kundenName, EINHEITEN } from './zugferd.js';
+import { centZuText, datumDeutsch, rechnungsSummen, zeilenNetto, kassenMonat, ustSatzVon } from './rechnen.js?v=202612131439';
+import { zugferdXml, zahlungsText, kundenName, EINHEITEN } from './zugferd.js?v=202612131439';
 
 const RAND = 56;
 const BREITE = 595.28;

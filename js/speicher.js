@@ -2,7 +2,7 @@
 // Die Daten werden mit einem zufälligen Datenschlüssel verschlüsselt (AES-GCM). Dieser Schlüssel liegt
 // zweimal verpackt vor: einmal mit dem Passwort, einmal mit dem Wiederherstellungscode.
 
-import { datenPruefen } from './pruefen.js';
+import { datenPruefen } from './pruefen.js?v=202612131439';
 
 const DB_NAME = 'hufschmied-test';
 const PBKDF2_RUNDEN = 310000;

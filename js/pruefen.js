@@ -1,7 +1,7 @@
 // Prüft den Inhalt einer Sicherung, bevor er übernommen wird. Eine Sicherungsdatei kann von
 // jemand anderem stammen; ihre Felder dürfen deshalb nur die Formen haben, die das Programm selbst schreibt.
-import { ZAHLARTEN, EINHEITEN } from './zugferd.js';
-import { UST_SAETZE } from './rechnen.js';
+import { ZAHLARTEN, EINHEITEN } from './zugferd.js?v=202612131439';
+import { UST_SAETZE } from './rechnen.js?v=202612131439';
 
 const DESIGNS = ['werkstatt', 'buero', 'stall'];
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;

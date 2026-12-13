@@ -1,5 +1,5 @@
 // Erzeugt die XML-Datei (ZUGFeRD / Factur-X, Profil EN 16931), die in die PDF-Rechnung eingebettet wird.
-import { centZuDezimal, rechnungsSummen, zeilenNetto, ustSatzVon } from './rechnen.js';
+import { centZuDezimal, rechnungsSummen, zeilenNetto, ustSatzVon } from './rechnen.js?v=202612131439';
 
 export const ZAHLARTEN = {
   bar: { text: 'Bar', code: '10' },

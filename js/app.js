@@ -1,8 +1,8 @@
-import * as speicher from './speicher.js';
-import { euroZuCent, centZuText, rechnungsSummen, naechsteNummer, heute, datumDeutsch, tagePlus, kassenMonat, kassenBestand, zeilenNetto, ustSatzVon, UST_SAETZE, statusArt, betraege, summeBetraege, monatsSummen } from './rechnen.js';
-import { ZAHLARTEN, EINHEITEN, kundenName } from './zugferd.js';
-import { rechnungPdf, kassenbuchPdf, rechnungsDateiname, monatsName } from './pdf.js';
-import { startDaten, beispielDaten } from './vorlagen.js';
+import * as speicher from './speicher.js?v=202612131439';
+import { euroZuCent, centZuText, rechnungsSummen, naechsteNummer, heute, datumDeutsch, tagePlus, kassenMonat, kassenBestand, zeilenNetto, ustSatzVon, UST_SAETZE, statusArt, betraege, summeBetraege, monatsSummen } from './rechnen.js?v=202612131439';
+import { ZAHLARTEN, EINHEITEN, kundenName } from './zugferd.js?v=202612131439';
+import { rechnungPdf, kassenbuchPdf, rechnungsDateiname, monatsName } from './pdf.js?v=202612131439';
+import { startDaten, beispielDaten } from './vorlagen.js?v=202612131439';
 
 const app = document.getElementById('app');
 const dialog = document.getElementById('dialog');

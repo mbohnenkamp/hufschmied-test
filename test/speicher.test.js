@@ -110,3 +110,23 @@ test('index.html: Content-Security-Policy ohne fremde Quellen, keine eingebettet
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
   assert.doesNotMatch(html, /\son[a-z]+=/);
 });
+
+test('Alle Verweise auf eigene Dateien tragen dieselbe Versionskennung', async () => {
+  const { readdirSync } = await import('node:fs');
+  const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8');
+  const kennungen = new Set();
+  const html = lies('index.html');
+  for (const [, , ziel] of html.matchAll(/(href|src)="([^"]+)"/g)) {
+    const v = ziel.match(/\?v=(\d+)$/)?.[1];
+    assert.ok(v, `index.html: ${ziel} hat keine Kennung`);
+    kennungen.add(v);
+  }
+  for (const datei of readdirSync(new URL('../js/', import.meta.url))) {
+    for (const [, ziel] of lies(`js/${datei}`).matchAll(/from '(\.[^']+)'/g)) {
+      const v = ziel.match(/\?v=(\d+)$/)?.[1];
+      assert.ok(v, `js/${datei}: ${ziel} hat keine Kennung`);
+      kennungen.add(v);
+    }
+  }
+  assert.equal(kennungen.size, 1, `verschiedene Kennungen: ${[...kennungen].join(', ')}`);
+});

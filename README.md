@@ -33,3 +33,9 @@ Die Rechenregeln stehen in `js/rechnen.js` und sind in `test/` mit nachgerechnet
 ## Fremde Bestandteile
 
 In `vendor/`: pdf-lib (MIT), @pdf-lib/fontkit (MIT), SheetJS (Apache-2.0), DejaVu Sans (freie Lizenz, siehe `vendor/DejaVu-LICENSE.txt`), sRGB-Profil aus Compact-ICC-Profiles (CC0).
+
+## Veröffentlichen
+
+Vor jedem Push `npm run stand` ausführen. Das schreibt eine neue Versionskennung (`?v=…`) an alle
+Verweise auf eigene Dateien. Der Browser behält jede Datei bis zu zehn Minuten; ohne neue Kennung
+mischt er nach einem Update alte und neue Dateien. `npm test` prüft, dass alle Kennungen gleich sind.
