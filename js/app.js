@@ -1,8 +1,8 @@
-import * as speicher from './speicher.js?v=202612131439';
-import { euroZuCent, centZuText, rechnungsSummen, naechsteNummer, heute, datumDeutsch, tagePlus, kassenMonat, kassenBestand, zeilenNetto, ustSatzVon, UST_SAETZE, statusArt, betraege, summeBetraege, monatsSummen } from './rechnen.js?v=202612131439';
-import { ZAHLARTEN, EINHEITEN, kundenName } from './zugferd.js?v=202612131439';
-import { rechnungPdf, kassenbuchPdf, rechnungsDateiname, monatsName } from './pdf.js?v=202612131439';
-import { startDaten, beispielDaten } from './vorlagen.js?v=202612131439';
+import * as speicher from './speicher.js?v=202612131447';
+import { euroZuCent, centZuText, rechnungsSummen, naechsteNummer, heute, datumDeutsch, tagePlus, kassenMonat, kassenBestand, zeilenNetto, ustSatzVon, UST_SAETZE, statusArt, betraege, summeBetraege, monatsSummen } from './rechnen.js?v=202612131447';
+import { ZAHLARTEN, EINHEITEN, kundenName } from './zugferd.js?v=202612131447';
+import { rechnungPdf, kassenbuchPdf, rechnungsDateiname, monatsName } from './pdf.js?v=202612131447';
+import { startDaten, beispielDaten } from './vorlagen.js?v=202612131447';
 
 const app = document.getElementById('app');
 const dialog = document.getElementById('dialog');
@@ -129,8 +129,8 @@ function zeigeEinrichten() {
     <h1>Hufschmied – Testversion</h1>
     <p>Lege ein Passwort fest. Damit werden deine Daten auf diesem Gerät verschlüsselt.</p>
     <form data-form="einrichten">
-      <label>Passwort (mindestens 8 Zeichen)<input type="password" name="p1" minlength="8" required autocomplete="new-password" /></label>
-      <label>Passwort wiederholen<input type="password" name="p2" minlength="8" required autocomplete="new-password" /></label>
+      <label>Passwort (mindestens 10 Zeichen)<input type="password" name="p1" minlength="10" required autocomplete="new-password" /></label>
+      <label>Passwort wiederholen<input type="password" name="p2" minlength="10" required autocomplete="new-password" /></label>
       <p class="fehler" id="fehler"></p>
       <button class="haupt">Passwort festlegen</button>
     </form>
@@ -172,8 +172,8 @@ function zeigeVergessen() {
     <h1>Passwort zurücksetzen</h1>
     <form data-form="zuruecksetzen">
       <label>Wiederherstellungscode<input name="code" required autocomplete="off" autocapitalize="characters" /></label>
-      <label>Neues Passwort (mindestens 8 Zeichen)<input type="password" name="p1" minlength="8" required autocomplete="new-password" /></label>
-      <label>Neues Passwort wiederholen<input type="password" name="p2" minlength="8" required autocomplete="new-password" /></label>
+      <label>Neues Passwort (mindestens 10 Zeichen)<input type="password" name="p1" minlength="10" required autocomplete="new-password" /></label>
+      <label>Neues Passwort wiederholen<input type="password" name="p2" minlength="10" required autocomplete="new-password" /></label>
       <p class="fehler" id="fehler"></p>
       <div class="leiste"><button class="haupt">Neues Passwort setzen</button><button type="button" data-aktion="zurAnmeldung">Zurück</button></div>
     </form>
@@ -544,8 +544,8 @@ function seiteEinstellungen() {
     </div></div>
     <div class="karte"><h2>Passwort ändern</h2><form data-form="passwort"><div class="raster">
       <label>Aktuelles Passwort<input type="password" name="alt" required autocomplete="current-password" /></label>
-      <label>Neues Passwort (mindestens 8 Zeichen)<input type="password" name="p1" minlength="8" required autocomplete="new-password" /></label>
-      <label>Neues Passwort wiederholen<input type="password" name="p2" minlength="8" required autocomplete="new-password" /></label>
+      <label>Neues Passwort (mindestens 10 Zeichen)<input type="password" name="p1" minlength="10" required autocomplete="new-password" /></label>
+      <label>Neues Passwort wiederholen<input type="password" name="p2" minlength="10" required autocomplete="new-password" /></label>
     </div><p class="fehler" id="fehler-passwort"></p><button>Passwort ändern</button></form></div>
     <div class="karte"><h2>Zum Ausprobieren</h2>
       <p class="klein">Lädt erfundene Kunden, Rechnungen und Kassenbucheinträge aus dem Vormonat und dem laufenden Monat dazu.</p>
@@ -579,7 +579,7 @@ function fehler(text, id = 'fehler') {
 }
 
 function passwortPruefen(w, id = 'fehler') {
-  if (w.p1.length < 8) return fehler('Das Passwort braucht mindestens 8 Zeichen.', id);
+  if (w.p1.length < 10) return fehler('Das Passwort braucht mindestens 10 Zeichen.', id);
   if (w.p1 !== w.p2) return fehler('Die beiden Passwörter stimmen nicht überein.', id);
   return true;
 }
@@ -697,9 +697,11 @@ const formulare = {
   },
   async passwort(w, form) {
     if (!passwortPruefen(w, 'fehler-passwort')) return;
-    if (!(await speicher.passwortAendern(w.alt, w.p1))) return fehler('Das aktuelle Passwort stimmt nicht.', 'fehler-passwort');
+    const code = await speicher.passwortAendern(w.alt, w.p1);
+    if (!code) return fehler('Das aktuelle Passwort stimmt nicht.', 'fehler-passwort');
     form.reset();
-    meldung('Das Passwort wurde geändert. Der Wiederherstellungscode bleibt gültig.');
+    await meldung('Das Passwort wurde geändert und die Daten wurden neu verschlüsselt. Der bisherige Wiederherstellungscode gilt nicht mehr, du bekommst jetzt einen neuen. Ältere Sicherungsdateien lassen sich weiter nur mit dem alten Passwort einspielen, erzeuge deshalb bald eine neue Sicherung.');
+    zeigeCode(code, zeige);
   },
 };
 

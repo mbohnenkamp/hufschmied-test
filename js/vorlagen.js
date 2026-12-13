@@ -1,5 +1,5 @@
 // Startwerte und erfundene Beispieldaten für die Testversion. Hier stehen nie echte Kundendaten.
-import { heute, tagePlus, naechsteNummer, rechnungsSummen } from './rechnen.js?v=202612131439';
+import { heute, tagePlus, naechsteNummer, rechnungsSummen } from './rechnen.js?v=202612131447';
 
 export function startDaten() {
   return {

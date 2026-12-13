@@ -130,3 +130,80 @@ test('Alle Verweise auf eigene Dateien tragen dieselbe Versionskennung', async (
   }
   assert.equal(kennungen.size, 1, `verschiedene Kennungen: ${[...kennungen].join(', ')}`);
 });
+
+// Baut eine Einrichtung so, wie das Programm sie vor dem 13.12.2026 geschrieben hat: 310000 Runden, keine Angabe im Paket.
+async function alteEinrichtung(passwort, daten) {
+  const b64 = (b) => Buffer.from(b).toString('base64');
+  const schluessel = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const paket = async (geheimnis) => {
+    const salz = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const roh = await crypto.subtle.importKey('raw', new TextEncoder().encode(geheimnis), 'PBKDF2', false, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salz, iterations: 310000, hash: 'SHA-256' }, roh, { name: 'AES-GCM', length: 256 }, false, ['wrapKey']);
+    return { salz: b64(salz), iv: b64(iv), schluessel: b64(await crypto.subtle.wrapKey('raw', schluessel, k, { name: 'AES-GCM', iv })) };
+  };
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  lager.clear();
+  lager.set('schloss', { passwort: await paket(passwort), code: await paket('ABCDEFGHJKLMNPQRSTUV') });
+  lager.set('daten', { iv: b64(iv), inhalt: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, schluessel, new TextEncoder().encode(JSON.stringify(daten))) });
+}
+
+test('Ältere Einrichtung mit 310000 Runden öffnet sich und wird beim Anmelden auf 600000 gehoben', async () => {
+  speicher.sperren();
+  await alteEinrichtung(PASSWORT, startDaten());
+  assert.equal(lager.get('schloss').passwort.runden, undefined);
+  assert.equal((await speicher.oeffnen(PASSWORT)).betrieb.name, 'Max Mustermann');
+  assert.equal(lager.get('schloss').passwort.runden, 600000);
+  speicher.sperren();
+  assert.equal(await speicher.oeffnen('falsches-passwort'), null);
+  assert.equal((await speicher.oeffnen(PASSWORT)).betrieb.name, 'Max Mustermann');
+  // Der alte Wiederherstellungscode gilt weiter, bis er benutzt wird.
+  speicher.sperren();
+  assert.ok(await speicher.zuruecksetzen('ABCDE-FGHJK-LMNPQ-RSTUV', 'neues-passwort-1'));
+});
+
+test('Neue Einrichtung verpackt mit 600000 Runden', async () => {
+  await speicher.allesLoeschen();
+  await speicher.einrichten(PASSWORT, startDaten());
+  assert.equal(lager.get('schloss').passwort.runden, 600000);
+  assert.equal(lager.get('schloss').code.runden, 600000);
+});
+
+test('Sicherung mit übergroßer Rundenzahl wird sofort abgelehnt', async () => {
+  const s = JSON.parse(await sicherungVon(startDaten()));
+  s.schloss.passwort.runden = 2000000000;
+  const start = Date.now();
+  assert.equal(await speicher.sicherungEinspielen(JSON.stringify(s), PASSWORT), null);
+  assert.ok(Date.now() - start < 1000);
+});
+
+test('Passwort ändern: neuer Schlüssel, neuer Code, alte Sicherung öffnet die heutigen Daten nicht mehr', async () => {
+  const b64 = (b) => Buffer.from(b).toString('base64');
+  await speicher.allesLoeschen();
+  const alterCode = await speicher.einrichten(PASSWORT, volleDaten());
+  const alteSicherung = JSON.parse(await speicher.sicherungErzeugen());
+
+  assert.equal(await speicher.passwortAendern('falsches-passwort', 'neues-passwort-2'), null);
+  const neuerCode = await speicher.passwortAendern(PASSWORT, 'neues-passwort-2');
+  assert.match(neuerCode, /^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/);
+  assert.notEqual(neuerCode, alterCode);
+
+  // Die Daten sind dieselben und mit dem neuen Passwort lesbar, mit dem alten nicht.
+  speicher.sperren();
+  assert.equal(await speicher.oeffnen(PASSWORT), null);
+  assert.equal((await speicher.oeffnen('neues-passwort-2')).rechnungen.length, 6);
+
+  // Altes Schloss (altes Passwort, alter Schlüssel) vor die heutigen Daten gesetzt: lässt sich nicht lesen.
+  const heute = lager.get('daten');
+  const gemischt = { ...alteSicherung, daten: { iv: heute.iv, inhalt: b64(heute.inhalt) } };
+  await assert.rejects(speicher.sicherungEinspielen(JSON.stringify(gemischt), PASSWORT), /beschädigt/);
+
+  // Der alte Code gilt nicht mehr, der neue schon.
+  speicher.sperren();
+  assert.equal(await speicher.zuruecksetzen(alterCode, 'neues-passwort-3'), null);
+  const ergebnis = await speicher.zuruecksetzen(neuerCode, 'neues-passwort-3');
+  assert.equal(ergebnis.daten.rechnungen.length, 6);
+  assert.notEqual(ergebnis.code, neuerCode);
+  speicher.sperren();
+  assert.equal((await speicher.oeffnen('neues-passwort-3')).kunden.length, 4);
+});
