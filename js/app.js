@@ -92,12 +92,12 @@ function dateiKnoepfe(schluessel, { oeffnen = true } = {}) {
   const d = dateien[schluessel];
   if (!d) return '<span class="klein">Datei wird erzeugt …</span>';
   const teilbar = navigator.canShare && navigator.canShare({ files: [d.datei] });
-  return `${oeffnen ? `<a class="knopf haupt" href="${d.url}" target="_blank" rel="noopener">PDF öffnen</a>` : ''}
+  return `${oeffnen ? `<button class="haupt" data-aktion="dateiDrucken" data-datei="${schluessel}">Drucken</button><a class="knopf" href="${d.url}" target="_blank" rel="noopener">PDF öffnen</a>` : ''}
     <a class="knopf" href="${d.url}" download="${h(d.datei.name)}">Herunterladen</a>
     ${teilbar ? `<button data-aktion="teilen" data-datei="${schluessel}">Teilen / per Mail senden</button>` : ''}`;
 }
 
-const DRUCK_HINWEIS = '<p class="klein">Drucken: „PDF öffnen“ antippen. Auf iPhone und iPad dann in Safari das Teilen-Symbol (Quadrat mit Pfeil) und „Drucken“ wählen, am Computer Strg+P oder Cmd+P.</p>';
+const DRUCK_HINWEIS = '<p class="klein">„Drucken“ öffnet die PDF und den Druckdialog. Erscheint der Dialog nicht: auf iPhone und iPad in Safari das Teilen-Symbol (Quadrat mit Pfeil) und „Drucken“ wählen, am Computer Strg+P oder Cmd+P.</p>';
 
 // ---------- Rahmen ----------
 
@@ -719,6 +719,20 @@ const aktionen = {
     if (dialog.open) dialog.close();
     dialog.innerHTML = '';
     zeigeAnmeldung();
+  },
+  // Öffnet die PDF in einem neuen Tab und ruft dort den Druckdialog auf. Lässt der Browser das nicht zu,
+  // bleibt die PDF offen und wird über das Menü des Browsers gedruckt.
+  dateiDrucken(el) {
+    const fenster = window.open(dateien[el.dataset.datei].url, '_blank');
+    if (!fenster) return meldung('Der Browser hat das neue Fenster blockiert. Bitte „PDF öffnen“ verwenden.');
+    setTimeout(() => {
+      try {
+        fenster.focus();
+        fenster.print();
+      } catch {
+        // Der Browser erlaubt den Aufruf nicht: die PDF ist trotzdem offen.
+      }
+    }, 800);
   },
   teilen(el) {
     const d = dateien[el.dataset.datei];
