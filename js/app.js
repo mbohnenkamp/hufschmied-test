@@ -92,10 +92,12 @@ function dateiKnoepfe(schluessel, { oeffnen = true } = {}) {
   const d = dateien[schluessel];
   if (!d) return '<span class="klein">Datei wird erzeugt …</span>';
   const teilbar = navigator.canShare && navigator.canShare({ files: [d.datei] });
-  return `${oeffnen ? `<a class="knopf haupt" href="${d.url}" target="_blank" rel="noopener">Öffnen / Drucken</a>` : ''}
+  return `${oeffnen ? `<a class="knopf haupt" href="${d.url}" target="_blank" rel="noopener">PDF öffnen</a>` : ''}
     <a class="knopf" href="${d.url}" download="${h(d.datei.name)}">Herunterladen</a>
     ${teilbar ? `<button data-aktion="teilen" data-datei="${schluessel}">Teilen / per Mail senden</button>` : ''}`;
 }
+
+const DRUCK_HINWEIS = '<p class="klein">Drucken: „PDF öffnen“ antippen. Auf iPhone und iPad dann in Safari das Teilen-Symbol (Quadrat mit Pfeil) und „Drucken“ wählen, am Computer Strg+P oder Cmd+P.</p>';
 
 // ---------- Rahmen ----------
 
@@ -419,6 +421,7 @@ function seiteRechnung(nr) {
     <div class="karte">
       <h2>PDF mit eingebetteter E-Rechnung (ZUGFeRD)</h2>
       <div class="leiste" id="pdfknoepfe">${dateiKnoepfe(schluessel)}</div>
+      ${DRUCK_HINWEIS}
       <p class="klein">Per Mail: „Teilen“ wählen und das Mailprogramm antippen. Erscheint „Teilen“ nicht, die Datei herunterladen und an eine Mail anhängen:
       <a href="mailto:${encodeURIComponent(r.kunde.email || '')}?subject=${betreff}&body=${mailText}">Mail vorbereiten</a></p>
     </div>
@@ -855,7 +858,7 @@ const aktionen = {
     window.XLSX.utils.book_append_sheet(mappe, blatt, 'Kassenbuch');
     const excel = window.XLSX.write(mappe, { type: 'array', bookType: 'xlsx' });
     dateiBereit('kasse-excel', excel, `Kassenbuch_${kasseMonat}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    ziel.innerHTML = `<p><b>PDF</b></p><div class="leiste">${dateiKnoepfe('kasse-pdf')}</div><p><b>Excel</b></p><div class="leiste">${dateiKnoepfe('kasse-excel', { oeffnen: false })}</div>`;
+    ziel.innerHTML = `<p><b>PDF</b></p><div class="leiste">${dateiKnoepfe('kasse-pdf')}</div>${DRUCK_HINWEIS}<p><b>Excel</b></p><div class="leiste">${dateiKnoepfe('kasse-excel', { oeffnen: false })}</div>`;
   },
   async sicherungErzeugen() {
     daten.letzteSicherung = new Date().toISOString();
