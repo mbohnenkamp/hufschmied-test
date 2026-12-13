@@ -30,10 +30,10 @@ const formWerte = (form) => Object.fromEntries(new FormData(form));
 
 // ---------- Dialoge ----------
 
-function frage(text, { eingabe = null, ja = 'OK', nein = 'Abbrechen' } = {}) {
+function frage(text, { eingabe = null, geheim = false, ja = 'OK', nein = 'Abbrechen' } = {}) {
   return new Promise((fertig) => {
     dialog.innerHTML = `<form method="dialog"><p>${h(text)}</p>
-      ${eingabe ? `<label>${h(eingabe)}<input name="wert" required /></label>` : ''}
+      ${eingabe ? `<label>${h(eingabe)}<input name="wert" ${geheim ? 'type="password" autocomplete="off"' : ''} required /></label>` : ''}
       <div class="leiste"><button class="haupt" value="ja">${h(ja)}</button>${nein ? `<button value="nein" formnovalidate>${h(nein)}</button>` : ''}</div></form>`;
     const form = dialog.querySelector('form');
     let erledigt = false;
@@ -41,7 +41,9 @@ function frage(text, { eingabe = null, ja = 'OK', nein = 'Abbrechen' } = {}) {
     const ende = (ok) => {
       if (erledigt) return;
       erledigt = true;
-      const wert = eingabe ? (ok ? form.querySelector('input').value.trim() : null) : ok;
+      const roh = form.querySelector('input')?.value ?? '';
+      // Ein Passwort wird nie beschnitten: Leerzeichen am Rand gehören dazu.
+      const wert = eingabe ? (ok ? (geheim ? roh : roh.trim()) : null) : ok;
       if (dialog.open) dialog.close();
       fertig(wert);
     };
@@ -79,6 +81,11 @@ function dateiBereit(schluessel, bytes, name, typ) {
   const datei = new File([bytes], name, { type: typ });
   dateien[schluessel] = { datei, url: URL.createObjectURL(datei) };
   return dateien[schluessel];
+}
+
+function dateienFreigeben() {
+  Object.values(dateien).forEach((d) => URL.revokeObjectURL(d.url));
+  dateien = {};
 }
 
 function dateiKnoepfe(schluessel, { oeffnen = true } = {}) {
@@ -198,7 +205,7 @@ function rechnungsTabelle(liste) {
       .map((r) => {
         const [art, text] = rechnungStatus(r);
         const brutto = rechnungsSummen(r.positionen).brutto * (r.typ === 'storno' ? -1 : 1);
-        return `<tr class="klickbar" data-aktion="gehe" data-ziel="#rechnung/${h(r.nr)}"><td>${h(r.nr)}</td><td>${datumDeutsch(r.datum)}</td><td>${h(kundenName(r.kunde))}</td><td class="betrag">${euro(brutto)}</td><td><span class="marke ${art}">${h(text)}</span></td></tr>`;
+        return `<tr class="klickbar" data-aktion="gehe" data-ziel="#rechnung/${h(r.nr)}"><td>${h(r.nr)}</td><td>${h(datumDeutsch(r.datum))}</td><td>${h(kundenName(r.kunde))}</td><td class="betrag">${euro(brutto)}</td><td><span class="marke ${art}">${h(text)}</span></td></tr>`;
       })
       .join('')}</table></div>`;
 }
@@ -318,7 +325,7 @@ function seiteRechnungNeu() {
     </div>
     <div class="karte">
       <h2>Leistungen und Artikel</h2>
-      <label>Aus der Preisliste hinzufügen<select id="preisliste"><option value="">Bitte wählen …</option>${daten.leistungen.map((l) => `<option value="${l.id}">${h(l.bezeichnung)} · ${euro(l.einzelpreisCent)} netto · ${ustSatzVon(l)} % USt</option>`).join('')}</select></label>
+      <label>Aus der Preisliste hinzufügen<select id="preisliste"><option value="">Bitte wählen …</option>${daten.leistungen.map((l) => `<option value="${h(l.id)}">${h(l.bezeichnung)} · ${euro(l.einzelpreisCent)} netto · ${h(ustSatzVon(l))} % USt</option>`).join('')}</select></label>
       ${entwurf.positionen
         .map(
           (p, i) => `<div class="position">
@@ -342,7 +349,7 @@ function seiteRechnungNeu() {
         <label>Zahlart<select name="zahlart">${Object.entries(ZAHLARTEN).map(([id, z]) => `<option value="${id}" ${entwurf.zahlart === id ? 'selected' : ''}>${z.text}</option>`).join('')}</select></label>
       </div>
       <label class="haken"><input type="checkbox" name="bezahlt" ${entwurf.bezahlt ? 'checked' : ''} />Betrag ist schon bezahlt</label>
-      <p class="klein">Nicht bezahlt: Zahlungsziel ${daten.betrieb.zahlungszielTage} Tage. Bar bezahlt: Die Einnahme wird automatisch ins Kassenbuch gebucht.</p>
+      <p class="klein">Nicht bezahlt: Zahlungsziel ${h(daten.betrieb.zahlungszielTage)} Tage. Bar bezahlt: Die Einnahme wird automatisch ins Kassenbuch gebucht.</p>
       <label>Hinweis auf der Rechnung (optional)<textarea name="hinweis" rows="2">${h(entwurf.hinweis)}</textarea></label>
     </div>
     <p class="fehler" id="fehler"></p>
@@ -401,13 +408,13 @@ function seiteRechnung(nr) {
     <div class="karte">
       <div class="raster">
         <div><span class="klein">Kunde</span><p>${[r.kunde.firma, r.kunde.name, r.kunde.strasse, `${r.kunde.plz} ${r.kunde.ort}`].filter(Boolean).map(h).join('<br>')}</p></div>
-        <div><span class="klein">Rechnungsdatum</span><p>${datumDeutsch(r.datum)}</p><span class="klein">Leistungsdatum</span><p>${datumDeutsch(r.leistungsdatum)}</p></div>
+        <div><span class="klein">Rechnungsdatum</span><p>${h(datumDeutsch(r.datum))}</p><span class="klein">Leistungsdatum</span><p>${h(datumDeutsch(r.leistungsdatum))}</p></div>
         <div><span class="klein">Zahlart</span><p>${ZAHLARTEN[r.zahlart].text}</p>${r.bezugNr ? `<span class="klein">Zur Rechnung</span><p><a href="#rechnung/${h(r.bezugNr)}">${h(r.bezugNr)}</a></p>` : ''}</div>
       </div>
       <div class="tabelle-rahmen"><table><tr><th>Leistung</th><th class="betrag">Menge</th><th class="betrag">Einzelpreis</th><th class="betrag">USt</th><th class="betrag">Netto</th></tr>
-      ${r.positionen.map((p) => `<tr><td>${h(p.bezeichnung)}</td><td class="betrag">${String(p.menge).replace('.', ',')} ${EINHEITEN[p.einheit]}</td><td class="betrag">${euro(p.einzelpreisCent)}</td><td class="betrag">${ustSatzVon(p)} %</td><td class="betrag">${euro(vz * zeilenNetto(p.menge, p.einzelpreisCent))}</td></tr>`).join('')}</table></div>
+      ${r.positionen.map((p) => `<tr><td>${h(p.bezeichnung)}</td><td class="betrag">${h(String(p.menge).replace('.', ','))} ${h(EINHEITEN[p.einheit])}</td><td class="betrag">${euro(p.einzelpreisCent)}</td><td class="betrag">${h(ustSatzVon(p))} %</td><td class="betrag">${euro(vz * zeilenNetto(p.menge, p.einzelpreisCent))}</td></tr>`).join('')}</table></div>
       <table class="summen"><tr><td>Summe netto</td><td>${euro(vz * s.netto)}</td></tr>${ustZeilen(s, vz)}<tr><td><b>Rechnungsbetrag</b></td><td><b>${euro(vz * s.brutto)}</b></td></tr></table>
-      <p class="klein">${kassenHinweis(r)}</p>
+      <p class="klein">${h(kassenHinweis(r))}</p>
     </div>
     <div class="karte">
       <h2>PDF mit eingebetteter E-Rechnung (ZUGFeRD)</h2>
@@ -458,7 +465,7 @@ function kundenListe(liste) {
     ${liste
       .map(
         (k) => `<tr><td>${h(kundenName(k))}${k.firma && k.name ? `<br><span class="klein">${h(k.name)}</span>` : ''}</td><td>${h(k.strasse)}<br>${h(k.plz)} ${h(k.ort)}</td><td>${h(k.email)}<br>${h(k.telefon)}</td>
-        <td class="betrag"><button class="klein-knopf" data-aktion="kundeRechnung" data-id="${k.id}">Rechnung</button> <button class="klein-knopf" data-aktion="kundeBearbeiten" data-id="${k.id}">Bearbeiten</button></td></tr>`,
+        <td class="betrag"><button class="klein-knopf" data-aktion="kundeRechnung" data-id="${h(k.id)}">Rechnung</button> <button class="klein-knopf" data-aktion="kundeBearbeiten" data-id="${h(k.id)}">Bearbeiten</button></td></tr>`,
       )
       .join('')}</table></div>`;
 }
@@ -483,9 +490,9 @@ function seiteKasse() {
         <tr><td></td><td></td><td>Anfangsbestand</td><td></td><td></td><td class="betrag">${euro(m.anfang)}</td><td></td></tr>
         ${m.zeilen
           .map(
-            (e) => `<tr class="${e.storniert ? 'storniert' : ''}"><td>${e.nr}</td><td>${datumDeutsch(e.datum)}</td><td>${h(e.text)}</td>
+            (e) => `<tr class="${e.storniert ? 'storniert' : ''}"><td>${h(e.nr)}</td><td>${h(datumDeutsch(e.datum))}</td><td>${h(e.text)}</td>
             <td class="betrag">${e.art === 'einnahme' ? euro(e.betragCent) : ''}</td><td class="betrag">${e.art === 'ausgabe' ? euro(e.betragCent) : ''}</td><td class="betrag frei">${euro(e.saldo)}</td>
-            <td class="frei">${e.storniert ? `<span class="klein">storniert am ${datumDeutsch(e.storniertAm)}: ${h(e.stornoGrund)}</span>` : `<button class="klein-knopf" data-aktion="kasseStorno" data-nr="${e.nr}">Stornieren</button>`}</td></tr>`,
+            <td class="frei">${e.storniert ? `<span class="klein">storniert am ${h(datumDeutsch(e.storniertAm))}: ${h(e.stornoGrund)}</span>` : `<button class="klein-knopf" data-aktion="kasseStorno" data-nr="${h(e.nr)}">Stornieren</button>`}</td></tr>`,
           )
           .join('')}
       </table></div>
@@ -517,11 +524,11 @@ function seiteEinstellungen() {
       <label>Bank<input name="bank" value="${h(b.bank)}" /></label>
       <label>E-Mail<input name="email" type="email" value="${h(b.email)}" /></label>
       <label>Telefon<input name="telefon" value="${h(b.telefon)}" /></label>
-      <label>Zahlungsziel in Tagen<input name="zahlungszielTage" type="number" min="0" max="90" value="${b.zahlungszielTage}" required /></label>
+      <label>Zahlungsziel in Tagen<input name="zahlungszielTage" type="number" min="0" max="90" value="${h(b.zahlungszielTage)}" required /></label>
     </div><p class="fehler" id="fehler-betrieb"></p><button class="haupt">Speichern</button></form></div>
     <div class="karte"><h2>Preisliste</h2>
       <div class="tabelle-rahmen"><table><tr><th>Leistung / Artikel</th><th>Einheit</th><th class="betrag">Netto</th><th class="betrag">USt</th><th class="betrag">Brutto</th><th></th></tr>
-      ${daten.leistungen.map((l) => `<tr><td>${h(l.bezeichnung)}</td><td>${EINHEITEN[l.einheit]}</td><td class="betrag">${euro(l.einzelpreisCent)}</td><td class="betrag">${ustSatzVon(l)} %</td><td class="betrag">${euro(rechnungsSummen([{ menge: 1, einzelpreisCent: l.einzelpreisCent, ustSatz: ustSatzVon(l) }]).brutto)}</td><td class="betrag"><button class="klein-knopf" data-aktion="leistungWeg" data-id="${l.id}">Entfernen</button></td></tr>`).join('')}</table></div>
+      ${daten.leistungen.map((l) => `<tr><td>${h(l.bezeichnung)}</td><td>${h(EINHEITEN[l.einheit])}</td><td class="betrag">${euro(l.einzelpreisCent)}</td><td class="betrag">${h(ustSatzVon(l))} %</td><td class="betrag">${euro(rechnungsSummen([{ menge: 1, einzelpreisCent: l.einzelpreisCent, ustSatz: ustSatzVon(l) }]).brutto)}</td><td class="betrag"><button class="klein-knopf" data-aktion="leistungWeg" data-id="${h(l.id)}">Entfernen</button></td></tr>`).join('')}</table></div>
       <form data-form="leistung"><div class="raster">
         <label>Leistung<input name="bezeichnung" required /></label>
         <label>Einheit<select name="einheit">${Object.entries(EINHEITEN).map(([code, name]) => `<option value="${code}">${name}</option>`).join('')}</select></label>
@@ -674,7 +681,7 @@ const formulare = {
   async betrieb(w) {
     if (!w.ustId.trim() && !w.steuernummer.trim()) return fehler('Bitte USt-IdNr. oder Steuernummer eintragen.', 'fehler-betrieb');
     Object.assign(daten.betrieb, Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.trim()])), { zahlungszielTage: Number(w.zahlungszielTage) });
-    dateien = {};
+    dateienFreigeben();
     await sichern();
     zeige();
   },
@@ -702,7 +709,12 @@ const aktionen = {
     speicher.sperren();
     daten = null;
     entwurf = null;
-    dateien = {};
+    bearbeiteterKunde = null;
+    kundenSuche = '';
+    rechnungsFilter = { suche: '', monat: '', status: '', zahlart: '' };
+    dateienFreigeben();
+    if (dialog.open) dialog.close();
+    dialog.innerHTML = '';
     zeigeAnmeldung();
   },
   teilen(el) {
@@ -880,6 +892,7 @@ const aktionen = {
     const wort = await frage('Wirklich alle Daten und das Passwort auf diesem Gerät löschen? Das lässt sich nur mit einer Sicherungsdatei rückgängig machen.', { eingabe: 'Zum Bestätigen LÖSCHEN eintippen', ja: 'Alles löschen' });
     if (wort !== 'LÖSCHEN') return;
     await speicher.allesLoeschen();
+    dateienFreigeben();
     daten = null;
     location.hash = '';
     zeigeEinrichten();
@@ -887,12 +900,12 @@ const aktionen = {
 };
 
 async function sicherungEinlesen(datei) {
-  const passwort = await frage(`Sicherung „${datei.name}“ einspielen? Die jetzigen Daten auf diesem Gerät werden ersetzt.`, { eingabe: 'Passwort der Sicherung', ja: 'Einspielen' });
+  const passwort = await frage(`Sicherung „${datei.name}“ einspielen? Die jetzigen Daten auf diesem Gerät werden ersetzt.`, { eingabe: 'Passwort der Sicherung', geheim: true, ja: 'Einspielen' });
   if (!passwort) return;
   try {
     const geladen = await speicher.sicherungEinspielen(await datei.text(), passwort);
     if (!geladen) return meldung('Das Passwort passt nicht zu dieser Sicherung.');
-    dateien = {};
+    dateienFreigeben();
     nachAnmeldung(geladen);
   } catch (e) {
     meldung(`Die Sicherung konnte nicht gelesen werden: ${e.message}`);
@@ -917,7 +930,7 @@ app.addEventListener('input', (ereignis) => {
   if (ziel.id === 'kundensuche') {
     document.getElementById('vorschlaege').innerHTML = kundenTreffer(ziel.value)
       .slice(0, 8)
-      .map((k) => `<button type="button" data-aktion="kundeWaehlen" data-id="${k.id}">${h(kundenName(k))}${k.firma && k.name ? ` · ${h(k.name)}` : ''} · ${h(k.plz)} ${h(k.ort)}</button>`)
+      .map((k) => `<button type="button" data-aktion="kundeWaehlen" data-id="${h(k.id)}">${h(kundenName(k))}${k.firma && k.name ? ` · ${h(k.name)}` : ''} · ${h(k.plz)} ${h(k.ort)}</button>`)
       .join('');
   } else if (ziel.id === 'rfilter-suche') {
     rechnungsFilter.suche = ziel.value;

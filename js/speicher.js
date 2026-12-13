@@ -2,6 +2,8 @@
 // Die Daten werden mit einem zufälligen Datenschlüssel verschlüsselt (AES-GCM). Dieser Schlüssel liegt
 // zweimal verpackt vor: einmal mit dem Passwort, einmal mit dem Wiederherstellungscode.
 
+import { datenPruefen } from './pruefen.js';
+
 const DB_NAME = 'hufschmied-test';
 const PBKDF2_RUNDEN = 310000;
 const CODE_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -73,8 +75,8 @@ async function verschluesseln(daten) {
   return { iv: b64(iv), inhalt: geheim };
 }
 
-async function entschluesseln(paket) {
-  const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(paket.iv) }, datenSchluessel, paket.inhalt);
+async function entschluesseln(paket, schluessel = datenSchluessel) {
+  const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(paket.iv) }, schluessel, paket.inhalt);
   return JSON.parse(new TextDecoder().decode(klar));
 }
 
@@ -150,16 +152,24 @@ export async function sicherungErzeugen() {
 export async function sicherungEinspielen(text, passwort) {
   const s = JSON.parse(text);
   if (s.format !== 'hufschmied-sicherung-1') throw new Error('Das ist keine Sicherungsdatei dieses Programms.');
-  const vorher = datenSchluessel;
+  // Der Schlüssel der Sicherung wird erst übernommen, wenn ihr Inhalt gelesen, geprüft und gespeichert ist.
+  // Sonst würden die eigenen Daten nach einem Fehler mit dem fremden Schlüssel weitergespeichert.
+  let schluessel;
   try {
-    datenSchluessel = await auspacken(passwort, s.schloss.passwort);
+    schluessel = await auspacken(passwort, s.schloss.passwort);
   } catch {
-    datenSchluessel = vorher;
     return null;
   }
   const paket = { iv: s.daten.iv, inhalt: unb64(s.daten.inhalt).buffer };
-  const daten = await entschluesseln(paket);
+  let daten;
+  try {
+    daten = await entschluesseln(paket, schluessel);
+  } catch {
+    throw new Error('Die Datei ist beschädigt.');
+  }
+  datenPruefen(daten);
   await schreiben({ schloss: s.schloss, daten: paket });
+  datenSchluessel = schluessel;
   return daten;
 }
 
